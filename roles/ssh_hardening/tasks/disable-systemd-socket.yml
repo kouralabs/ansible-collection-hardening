@@ -1,4 +1,11 @@
 ---
+- name: Disable systemd-socket activation
+  ansible.builtin.systemd:
+    name: ssh.socket
+    state: stopped
+    enabled: false
+    masked: true
+
 - name: Remove ssh service systemd-socket file
   ansible.builtin.file:
     path: "{{ item }}"
@@ -7,10 +14,16 @@
     - /etc/systemd/system/ssh.service.d/00-socket.conf
     - /etc/systemd/system/ssh.service.requires/ssh.socket
     - /etc/systemd/system/sockets.target.wants/ssh.socket
+  register: ssh_socket_files_removed
 
-- name: Disable systemd-socket activation
+- name: Reload systemd daemon after removing socket configuration
   ansible.builtin.systemd:
-    name: ssh.socket
-    state: stopped
-    enabled: false
-    masked: true
+    daemon_reload: true
+  when: ssh_socket_files_removed.changed
+
+- name: Ensure ssh service is started after disabling socket + activation
+  ansible.builtin.systemd:
+    name: "{{ sshd_service_name }}"
+    state: started
+    enabled: true
+    daemon_reload: true
